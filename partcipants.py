@@ -151,27 +151,16 @@ def print_users(user_map, sort_by_count=False):
 
 
 if __name__ == "__main__":
-    # ids = tournaments("wpforms-1670-Rank-Submission-Form-2025-11-22-17-03-20.csv", "2025-09-23")
-    # print(ids)
-
-    # tournament_ids = ["019a2d90-df98-4a3a-a883-362f67ba76c2"]
-    # participants_data = fetch_participants(tournament_ids)
-
-    # for tid, participants in participants_data.items():
-    #     print(f"Tournament {tid}:")
-    #     for p in participants:
-    #         print(f"  {p['id']} - {p['name']}")
-
     csv_file = "wpforms-1670-Rank-Submission-Form-2025-11-22-17-03-20.csv"
     ids = tournaments(csv_file, "2025-09-23")
     logger.info(f"Found {len(ids)} tournaments")
-    # participants_data = fetch_participants(ids)
+    participants_data = fetch_participants(ids)
 
-    # logger.info(f"Found {len(participants_data)} participants")
-    # user_map = map_users_to_tournaments(participants_data)
+    logger.info(f"Found {len(participants_data)} participants")
+    user_map = map_users_to_tournaments(participants_data)
 
-    # print("=== Alphabetical ===")
-    # print_users(user_map, sort_by_count=False)
+    print("=== Alphabetical ===")
+    print_users(user_map, sort_by_count=False)
 
-    # print("\n=== By tournament count ===")
-    # print_users(user_map, sort_by_count=True)
+    print("\n=== By tournament count ===")
+    print_users(user_map, sort_by_count=True)
