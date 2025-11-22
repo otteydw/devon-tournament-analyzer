@@ -1,0 +1,16 @@
+[project]
+name = "zygarden"
+version = "0.1.0"  # <- mandatory
+dependencies = [
+    "python-dateutil",
+    "requests[socks]",
+    "requests-cache"
+]
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+fix = true
+
+[tool.ruff.lint]
+select = ["I", "F", "E", "W"]
