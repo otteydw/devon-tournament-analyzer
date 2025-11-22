@@ -54,7 +54,11 @@ if __name__ == "__main__":
     try:
         parsed_tournaments = parse_tournaments_csv(csv_file_path)
         for tournament in parsed_tournaments[:5]:
-            print(f"{tournament}, hosting_provider={tournament.hosting_provider}")
+            print(
+                f"{tournament},"
+                f" hosting_provider={tournament.hosting_provider},"
+                f" tournament_id={tournament.tournament_id}"
+            )
         print(f"\nSuccessfully parsed {len(parsed_tournaments)} tournaments.")
     except ValueError as e:
         print(f"Error: {e}")
