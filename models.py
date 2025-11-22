@@ -52,4 +52,8 @@ class Tournament:
             # or for zygarden links like https://zygarden.gg/tournaments/019a4bf1-aa02-43da-b459-f03c5bcb3701
             if clean_segments and len(clean_segments[-1]) > 5:  # Basic check for UUID-like string length
                 return clean_segments[-1]
-        return "unknown"  # Or raise an error if an ID is always expected
+                return "unknown"  # Or raise an error if an ID is always expected
+
+        @dataclass
+        class Cup:
+            name: str

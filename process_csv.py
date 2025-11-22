@@ -49,6 +49,17 @@ def parse_tournaments_csv(file_path: str) -> List[Tournament]:
     return tournaments
 
 
+def get_unique_cup_names(file_path: str) -> set[str]:
+    cup_names = set()
+    with open(file_path, mode="r", encoding="utf-8") as csv_file:
+        csv_reader = csv.DictReader(csv_file)
+        for row in csv_reader:
+            cup_name = row.get("Which meta is this for?")
+            if cup_name:
+                cup_names.add(cup_name)
+    return cup_names
+
+
 if __name__ == "__main__":
     csv_file_path = "wpforms-1670-Rank-Submission-Form-2025-11-22-17-03-20.csv"
     try:
@@ -60,6 +71,13 @@ if __name__ == "__main__":
                 f" tournament_id={tournament.tournament_id}"
             )
         print(f"\nSuccessfully parsed {len(parsed_tournaments)} tournaments.")
+
+        print("\n--- Unique Cup Names ---")
+        unique_cups = get_unique_cup_names(csv_file_path)
+        for cup_name in sorted(list(unique_cups)):
+            print(cup_name)
+        print(f"\nFound {len(unique_cups)} unique cup names.")
+
     except ValueError as e:
         print(f"Error: {e}")
     except FileNotFoundError:
