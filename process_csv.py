@@ -3,7 +3,8 @@ import re
 from datetime import datetime
 from typing import List
 
-from models import Tournament
+import zygarden_api
+from models import HostingProvider, Tournament
 
 
 def parse_tournaments_csv(file_path: str) -> List[Tournament]:
@@ -83,8 +84,8 @@ if __name__ == "__main__":
         print(f"\nFound {len(unique_cups)} unique cup names.")
 
         # Demonstrate filtering by date
-        print("\n--- Tournaments submitted on or after October 1, 2025 ---")
         sample_min_date = datetime(2025, 9, 23)  # Updated date as requested
+        print(f"\n--- Tournaments submitted on or after {sample_min_date.strftime('%B %d, %Y')} ---")
         filtered_tournaments = filter_tournaments_by_date(parsed_tournaments, sample_min_date)
         for tournament in filtered_tournaments[:5]:  # Print first 5 filtered for brevity
             print(
@@ -96,6 +97,34 @@ if __name__ == "__main__":
             f"\nFound {len(filtered_tournaments)} tournaments submitted on or after "
             f"{sample_min_date.strftime('%B %d, %Y')}."
         )
+
+        # --- Process Tournament Participants ---
+        print("\n--- Processing Tournament Participants ---")
+
+        for tournament in filtered_tournaments:
+            if tournament.hosting_provider == HostingProvider.ZYGARDEN:
+                print(
+                    f"\nFetching details for Zygarden tournament: {tournament.community} ({tournament.tournament_id})"
+                )
+                try:
+                    tournament_details = zygarden_api.get_tournament_details(tournament.tournament_id)
+                    participants = tournament_details.participants
+                    if participants:
+                        print(f"  Found {len(participants)} participants:")
+                        for i, participant in enumerate(participants[:10]):  # Print first 10
+                            print(f"    {i+1}. {participant.name}")
+                        if len(participants) > 10:
+                            print("    ...")
+                    else:
+                        print("  No participants found.")
+                except Exception as e:
+                    print(f"  Could not fetch details: {e}")
+
+            elif tournament.hosting_provider == HostingProvider.DRACOVIZ:
+                print(
+                    f"\nSkipping Dracoviz tournament: {tournament.community} "
+                    f"({tournament.tournament_id}) - User details not available."
+                )
 
     except ValueError as e:
         print(f"Error: {e}")

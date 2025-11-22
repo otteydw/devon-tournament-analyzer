@@ -34,12 +34,6 @@ session = requests_cache.CachedSession(
     expire_after=86400,  # cache expires in 1 day
 )
 
-# Use SOCKS5 proxy
-session.proxies = {
-    "http": "socks5h://localhost:1080",
-    "https": "socks5h://localhost:1080",
-}
-
 
 def tournaments(csv_file, after_date):
     """Extract Zygarden tournament IDs submitted after `after_date`.

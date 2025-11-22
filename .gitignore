@@ -20,4 +20,5 @@ node_modules/
 *.sqlite
 
 # Log files
+*.json
 *.log
