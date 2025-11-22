@@ -1,4 +1,10 @@
-# Python-generated files
+# -----------------------------------------------------------------------------
+# 1. Virtual Environments
+# Exclude the Python virtual environment directory.
+.venv/
+
+# 2. Caches and Build Artifacts
+# Python caches and artifacts
 *.egg-info
 *.py[oc]
 __pycache__/
@@ -6,19 +12,16 @@ build/
 dist/
 wheels/
 
-# Python virtual environment
-.venv/
-
-# Caches
+# Caches from other tools
 .ruff_cache/
 node_modules/
 
-# Data files
+# 3. Data and Log Files
+# Exclude data files, logs, and generated reports.
+# These are typically specific to a single run or machine.
 *.csv
-
-# Database files
-*.sqlite
-
-# Log files
+*.html
 *.json
 *.log
+# General rule for sqlite databases
+*.sqlite
