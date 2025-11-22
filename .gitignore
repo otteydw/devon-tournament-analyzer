@@ -1,0 +1,14 @@
+# Python virtual environment
+.venv/
+
+# Caches
+.ruff_cache/
+
+# Data files
+*.csv
+
+# Database files
+*.sqlite
+
+# Log files
+*.log
