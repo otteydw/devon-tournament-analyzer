@@ -1,7 +1,6 @@
 from datetime import datetime
 from enum import Enum
 from typing import Optional
-from urllib.parse import urlparse
 
 from pydantic import EmailStr, HttpUrl, computed_field
 from pydantic.dataclasses import dataclass
@@ -29,8 +28,8 @@ class Tournament:
         if self.tournament_link:
             hostname = self.tournament_link.host
             if hostname:
-                if 'zygarden' in hostname:
+                if "zygarden" in hostname:
                     return HostingProvider.ZYGARDEN
-                elif 'dracoviz' in hostname:
+                elif "dracoviz" in hostname:
                     return HostingProvider.DRACOVIZ
         return HostingProvider.UNKNOWN

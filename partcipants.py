@@ -1,16 +1,17 @@
 # ssh -D 1080 frogpond
-# curl -s -x socks5h://localhost:1080 https://api.zygarden.gg/api/v1/tournament/019a2d90-df98-4a3a-a883-362f67ba76c2 | jq '.participants[] | {id: .id, name: .name}'
+# curl -s -x socks5h://localhost:1080 https://api.zygarden.gg/api/v1/tournament/019a2d90-df98-4a3a-a883-362f67ba76c2 \
+#            | jq '.participants[] | {id: .id, name: .name}'
 
 import csv
 import logging
 import re
-from datetime import datetime
-from dateutil import parser
-import requests
-import requests_cache
 from collections import defaultdict
-from time import sleep
+from datetime import datetime
 from pprint import pprint
+from time import sleep
+
+import requests_cache
+from dateutil import parser
 
 # BEGIN Logging configuration
 logger = logging.getLogger(__name__)
@@ -38,6 +39,7 @@ session.proxies = {
     "http": "socks5h://localhost:1080",
     "https": "socks5h://localhost:1080",
 }
+
 
 def tournaments(csv_file, after_date):
     """Extract Zygarden tournament IDs submitted after `after_date`.
@@ -87,6 +89,7 @@ def tournaments(csv_file, after_date):
 
     return tournament_ids
 
+
 def fetch_participants(tournament_ids):
     """
     Query Zygarden API for a list of tournament IDs and return participant info.
@@ -112,12 +115,13 @@ def fetch_participants(tournament_ids):
             # logger.debug(f"Participants: {participants}")
             pprint(participants)
             results[tid] = participants
-            sleep(.5)
+            sleep(0.5)
         except Exception as e:
             print(f"Error fetching {tid}: {e}")
             results[tid] = []
 
     return results
+
 
 # -----------------------------
 # Step 3: Build username → tournaments mapping
@@ -128,6 +132,7 @@ def map_users_to_tournaments(participants_data):
         for p in participants:
             user_map[p["name"]].add(tid)
     return user_map
+
 
 # -----------------------------
 # Step 4: Output sorted list
@@ -143,6 +148,7 @@ def print_users(user_map, sort_by_count=False):
     for username, tournaments in sorted_users:
         print(f"{username}: {len(tournaments)} tournaments")
     print(f"\nTotal unique users: {len(user_map)}")
+
 
 if __name__ == "__main__":
     # ids = tournaments("wpforms-1670-Rank-Submission-Form-2025-11-22-17-03-20.csv", "2025-09-23")

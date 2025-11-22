@@ -8,7 +8,7 @@ from models import Tournament
 
 def parse_tournaments_csv(file_path: str) -> List[Tournament]:
     tournaments: List[Tournament] = []
-    
+
     header_mapping = {
         "Tournament Organizer's Discord username": "discord_username",
         "Please submit the Zygarden link for your tournament in the space below.": "tournament_link",
@@ -18,9 +18,9 @@ def parse_tournaments_csv(file_path: str) -> List[Tournament]:
         "Entry Date": "entry_date",
     }
 
-    with open(file_path, mode='r', encoding='utf-8') as csv_file:
+    with open(file_path, mode="r", encoding="utf-8") as csv_file:
         csv_reader = csv.DictReader(csv_file)
-        
+
         if not all(csv_header in csv_reader.fieldnames for csv_header in header_mapping.keys()):
             missing_headers = [h for h in header_mapping.keys() if h not in csv_reader.fieldnames]
             raise ValueError(f"Missing required CSV headers: {', '.join(missing_headers)}")
@@ -31,7 +31,7 @@ def parse_tournaments_csv(file_path: str) -> List[Tournament]:
                 for csv_header, field_name in header_mapping.items():
                     value = row.get(csv_header)
                     if field_name == "tournament_link" and value:
-                        match = re.search(r'https?://\S+', value)
+                        match = re.search(r"https?://\S+", value)
                         data[field_name] = match.group(0) if match else value
                     elif field_name == "entry_date" and value:
                         data[field_name] = datetime.strptime(value, "%B %d, %Y %I:%M %p")
@@ -45,8 +45,9 @@ def parse_tournaments_csv(file_path: str) -> List[Tournament]:
             except Exception as e:
                 print(f"Error parsing row: {row} - {e}")
                 continue
-                
+
     return tournaments
+
 
 if __name__ == "__main__":
     csv_file_path = "wpforms-1670-Rank-Submission-Form-2025-11-22-17-03-20.csv"
