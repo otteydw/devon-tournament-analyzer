@@ -4,7 +4,8 @@ version = "0.1.0"  # <- mandatory
 dependencies = [
     "python-dateutil",
     "requests[socks]",
-    "requests-cache"
+    "requests-cache",
+    "pydantic[email]",
 ]
 requires-python = ">=3.11"
 
