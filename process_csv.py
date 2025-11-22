@@ -60,6 +60,10 @@ def get_unique_cup_names(file_path: str) -> set[str]:
     return cup_names
 
 
+def filter_tournaments_by_date(tournaments: List[Tournament], min_date: datetime) -> List[Tournament]:
+    return [t for t in tournaments if t.entry_date >= min_date]
+
+
 if __name__ == "__main__":
     csv_file_path = "wpforms-1670-Rank-Submission-Form-2025-11-22-17-03-20.csv"
     try:
@@ -77,6 +81,21 @@ if __name__ == "__main__":
         for cup_name in sorted(list(unique_cups)):
             print(cup_name)
         print(f"\nFound {len(unique_cups)} unique cup names.")
+
+        # Demonstrate filtering by date
+        print("\n--- Tournaments submitted on or after October 1, 2025 ---")
+        sample_min_date = datetime(2025, 9, 23)  # Updated date as requested
+        filtered_tournaments = filter_tournaments_by_date(parsed_tournaments, sample_min_date)
+        for tournament in filtered_tournaments[:5]:  # Print first 5 filtered for brevity
+            print(
+                f"{tournament},"
+                f" hosting_provider={tournament.hosting_provider},"
+                f" tournament_id={tournament.tournament_id}"
+            )
+        print(
+            f"\nFound {len(filtered_tournaments)} tournaments submitted on or after "
+            f"{sample_min_date.strftime('%B %d, %Y')}."
+        )
 
     except ValueError as e:
         print(f"Error: {e}")
