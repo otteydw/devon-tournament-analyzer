@@ -1,5 +1,6 @@
 import csv
 import re
+from collections import defaultdict
 from datetime import datetime
 from typing import List
 
@@ -65,66 +66,153 @@ def filter_tournaments_by_date(tournaments: List[Tournament], min_date: datetime
     return [t for t in tournaments if t.entry_date >= min_date]
 
 
+def generate_html_report(overall_stats, per_cup_stats, filename="tournament_stats.html"):
+    """Generates an HTML report from the aggregated stats."""
+
+    # --- CSS for styling ---
+    html_style = """
+    <style>
+        body { font-family: sans-serif; margin: 2em; }
+        h1, h2, h3, h4 { color: #333; }
+        table { border-collapse: collapse; width: 100%; max-width: 600px; margin-bottom: 2em; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .container { display: flex; flex-wrap: wrap; gap: 2em; }
+        .stats-section { flex: 1 1 45%; }
+    </style>
+    """
+
+    # --- Overall Stats Section ---
+    overall_html = "<h2>Overall Statistics</h2>"
+
+    # Sort by username
+    sorted_by_name = sorted(overall_stats.items(), key=lambda x: x[0].lower())
+    # Sort by count
+    sorted_by_count = sorted(overall_stats.items(), key=lambda x: (-len(x[1]), x[0].lower()))
+
+    overall_html += f"<p>Total unique users: {len(overall_stats)}</p>"
+    overall_html += "<div class='container'>"
+
+    # By Name table
+    overall_html += (
+        "<div class='stats-section'><h3>Sorted by Username</h3><table><tr><th>Username</th><th>Tournaments</th></tr>"
+    )
+    for username, tournaments in sorted_by_name:
+        overall_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
+    overall_html += "</table></div>"
+
+    # By Count table
+    overall_html += (
+        "<div class='stats-section'><h3>Sorted by Tournament Count</h3>"
+        "<table><tr><th>Username</th><th>Tournaments</th></tr>"
+    )
+    for username, tournaments in sorted_by_count:
+        overall_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
+    overall_html += "</table></div>"
+
+    overall_html += "</div>"
+
+    # --- Per-Cup Stats Section ---
+    per_cup_html = "<h2>Per-Cup Statistics</h2>"
+
+    sorted_cups = sorted(per_cup_stats.keys())
+
+    for cup_name in sorted_cups:
+        cup_stats = per_cup_stats[cup_name]
+        per_cup_html += f"<h3>{cup_name}</h3>"
+
+        # Sort by username for this cup
+        cup_sorted_by_name = sorted(cup_stats.items(), key=lambda x: x[0].lower())
+        # Sort by count for this cup
+        cup_sorted_by_count = sorted(cup_stats.items(), key=lambda x: (-len(x[1]), x[0].lower()))
+
+        per_cup_html += f"<p>Total unique users in this cup: {len(cup_stats)}</p>"
+        per_cup_html += "<div class='container'>"
+
+        # By Name table
+        per_cup_html += (
+            "<div class='stats-section'><h4>Sorted by Username</h4>"
+            "<table><tr><th>Username</th><th>Tournaments</th></tr>"
+        )
+        for username, tournaments in cup_sorted_by_name:
+            per_cup_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
+        per_cup_html += "</table></div>"
+
+        # By Count table
+        per_cup_html += (
+            "<div class='stats-section'><h4>Sorted by Tournament Count</h4>"
+            "<table><tr><th>Username</th><th>Tournaments</th></tr>"
+        )
+        for username, tournaments in cup_sorted_by_count:
+            per_cup_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
+        per_cup_html += "</table></div>"
+
+        per_cup_html += "</div><hr>"
+
+    # --- Final HTML Document ---
+    html_content = f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Tournament Statistics</title>
+        {html_style}
+    </head>
+    <body>
+        <h1>Tournament Participant Statistics</h1>
+        {overall_html}
+        {per_cup_html}
+    </body>
+    </html>
+    """
+
+    with open(filename, "w", encoding="utf-8") as f:
+        f.write(html_content)
+    print(f"\nReport generated: {filename}")
+
+
 if __name__ == "__main__":
     csv_file_path = "wpforms-1670-Rank-Submission-Form-2025-11-22-17-03-20.csv"
     try:
-        parsed_tournaments = parse_tournaments_csv(csv_file_path)
-        for tournament in parsed_tournaments[:5]:
-            print(
-                f"{tournament},"
-                f" hosting_provider={tournament.hosting_provider},"
-                f" tournament_id={tournament.tournament_id}"
-            )
-        print(f"\nSuccessfully parsed {len(parsed_tournaments)} tournaments.")
+        # --- 1. Parse and Filter Initial Tournament List ---
+        all_tournaments = parse_tournaments_csv(csv_file_path)
+        print(f"Successfully parsed {len(all_tournaments)} tournaments from CSV.")
 
-        print("\n--- Unique Cup Names ---")
-        unique_cups = get_unique_cup_names(csv_file_path)
-        for cup_name in sorted(list(unique_cups)):
-            print(cup_name)
-        print(f"\nFound {len(unique_cups)} unique cup names.")
+        min_date = datetime(2025, 9, 23)
+        filtered_tournaments = filter_tournaments_by_date(all_tournaments, min_date)
+        print(f"Found {len(filtered_tournaments)} tournaments submitted on or after {min_date.strftime('%B %d, %Y')}.")
 
-        # Demonstrate filtering by date
-        sample_min_date = datetime(2025, 9, 23)  # Updated date as requested
-        print(f"\n--- Tournaments submitted on or after {sample_min_date.strftime('%B %d, %Y')} ---")
-        filtered_tournaments = filter_tournaments_by_date(parsed_tournaments, sample_min_date)
-        for tournament in filtered_tournaments[:5]:  # Print first 5 filtered for brevity
-            print(
-                f"{tournament},"
-                f" hosting_provider={tournament.hosting_provider},"
-                f" tournament_id={tournament.tournament_id}"
-            )
-        print(
-            f"\nFound {len(filtered_tournaments)} tournaments submitted on or after "
-            f"{sample_min_date.strftime('%B %d, %Y')}."
-        )
-
-        # --- Process Tournament Participants ---
-        print("\n--- Processing Tournament Participants ---")
-
+        # --- 2. Fetch Details for Zygarden Tournaments ---
+        print("\n--- Fetching Zygarden Tournament Details ---")
+        fetched_tournament_details = []
         for tournament in filtered_tournaments:
             if tournament.hosting_provider == HostingProvider.ZYGARDEN:
-                print(
-                    f"\nFetching details for Zygarden tournament: {tournament.community} ({tournament.tournament_id})"
-                )
                 try:
-                    tournament_details = zygarden_api.get_tournament_details(tournament.tournament_id)
-                    participants = tournament_details.participants
-                    if participants:
-                        print(f"  Found {len(participants)} participants:")
-                        for i, participant in enumerate(participants[:10]):  # Print first 10
-                            print(f"    {i+1}. {participant.name}")
-                        if len(participants) > 10:
-                            print("    ...")
-                    else:
-                        print("  No participants found.")
+                    details = zygarden_api.get_tournament_details(tournament.tournament_id)
+                    fetched_tournament_details.append(details)
+                    print(f"  Successfully fetched: {tournament.community} ({tournament.tournament_id})")
                 except Exception as e:
-                    print(f"  Could not fetch details: {e}")
+                    print(f"  Could not fetch details for {tournament.community} ({tournament.tournament_id}): {e}")
 
             elif tournament.hosting_provider == HostingProvider.DRACOVIZ:
-                print(
-                    f"\nSkipping Dracoviz tournament: {tournament.community} "
-                    f"({tournament.tournament_id}) - User details not available."
-                )
+                print(f"  Skipping Dracoviz tournament: {tournament.community} ({tournament.tournament_id})")
+
+        # --- 3. Aggregate Statistics ---
+        print("\n--- Aggregating Statistics ---")
+        overall_user_tournaments = defaultdict(set)
+        per_cup_user_tournaments = defaultdict(lambda: defaultdict(set))
+
+        for details in fetched_tournament_details:
+            cup_name = details.meta.name
+            for participant in details.participants:
+                overall_user_tournaments[participant.name].add(details.id)
+                per_cup_user_tournaments[cup_name][participant.name].add(details.id)
+
+        print("Aggregation complete.")
+
+        # --- 4. Generate HTML Report ---
+        generate_html_report(overall_user_tournaments, per_cup_user_tournaments)
 
     except ValueError as e:
         print(f"Error: {e}")
