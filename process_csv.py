@@ -66,7 +66,15 @@ def filter_tournaments_by_date(tournaments: List[Tournament], min_date: datetime
     return [t for t in tournaments if t.entry_date >= min_date]
 
 
-def generate_html_report(overall_stats, per_cup_stats, filename="tournament_stats.html"):
+def generate_html_report(
+    overall_stats,
+    per_cup_stats,
+    total_tournaments,
+    zygarden_count,
+    dracoviz_count,
+    other_failed_count,
+    filename="tournament_stats.html",
+):
     """Generates an HTML report from the aggregated stats."""
 
     # --- CSS for styling ---
@@ -77,31 +85,49 @@ def generate_html_report(overall_stats, per_cup_stats, filename="tournament_stat
         table { border-collapse: collapse; width: 100%; max-width: 600px; margin-bottom: 2em; }
         th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
         th { background-color: #f2f2f2; }
+        details summary { cursor: pointer; }
         .container { display: flex; flex-wrap: wrap; gap: 2em; }
         .stats-section { flex: 1 1 45%; }
+        .toc { list-style-type: none; padding-left: 0; }
     </style>
     """
 
-    # --- Overall Stats Section ---
-    overall_html = "<h2>Overall Statistics</h2>"
+    # --- Report Summary Section ---
+    summary_html = "<h2>Report Summary</h2>"
+    summary_html += "<ul>"
+    summary_html += f"<li>Total tournaments processed (after date filter): {total_tournaments}</li>"
+    summary_html += f"<li>Zygarden tournaments with stats: {zygarden_count}</li>"
+    summary_html += f"<li>Dracoviz tournaments skipped: {dracoviz_count}</li>"
+    summary_html += f"<li>Other failed/skipped tournaments: {other_failed_count}</li>"
+    summary_html += "</ul>"
 
-    # Sort by username
+    # --- Table of Contents ---
+    sorted_cups = sorted(per_cup_stats.keys())
+    toc_html = "<h2>Table of Contents</h2>"
+    toc_html += "<ul class='toc'>"
+    toc_html += '<li><a href="#overall">Overall Statistics</a></li>'
+    for cup_name in sorted_cups:
+        cup_id = cup_name.replace(" ", "-")
+        toc_html += f'<li><a href="#{cup_id}">{cup_name}</a></li>'
+    toc_html += "</ul>"
+
+    # --- Overall Stats Section ---
+    overall_html = "<details open>"
+    overall_html += '<summary><h2 id="overall">Overall Statistics</h2></summary>'
+
     sorted_by_name = sorted(overall_stats.items(), key=lambda x: x[0].lower())
-    # Sort by count
     sorted_by_count = sorted(overall_stats.items(), key=lambda x: (-len(x[1]), x[0].lower()))
 
     overall_html += f"<p>Total unique users: {len(overall_stats)}</p>"
     overall_html += "<div class='container'>"
 
-    # By Name table
     overall_html += (
-        "<div class='stats-section'><h3>Sorted by Username</h3><table><tr><th>Username</th><th>Tournaments</th></tr>"
+        "<div class='stats-section'><h3>Sorted by Username</h3>" "<table><tr><th>Username</th><th>Tournaments</th></tr>"
     )
     for username, tournaments in sorted_by_name:
         overall_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
     overall_html += "</table></div>"
 
-    # By Count table
     overall_html += (
         "<div class='stats-section'><h3>Sorted by Tournament Count</h3>"
         "<table><tr><th>Username</th><th>Tournaments</th></tr>"
@@ -110,26 +136,22 @@ def generate_html_report(overall_stats, per_cup_stats, filename="tournament_stat
         overall_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
     overall_html += "</table></div>"
 
-    overall_html += "</div>"
+    overall_html += "</div></details>"
 
     # --- Per-Cup Stats Section ---
     per_cup_html = "<h2>Per-Cup Statistics</h2>"
 
-    sorted_cups = sorted(per_cup_stats.keys())
-
     for cup_name in sorted_cups:
+        cup_id = cup_name.replace(" ", "-")
         cup_stats = per_cup_stats[cup_name]
-        per_cup_html += f"<h3>{cup_name}</h3>"
+        per_cup_html += f"<details><summary><h3 id='{cup_id}'>{cup_name}</h3></summary>"
 
-        # Sort by username for this cup
         cup_sorted_by_name = sorted(cup_stats.items(), key=lambda x: x[0].lower())
-        # Sort by count for this cup
         cup_sorted_by_count = sorted(cup_stats.items(), key=lambda x: (-len(x[1]), x[0].lower()))
 
         per_cup_html += f"<p>Total unique users in this cup: {len(cup_stats)}</p>"
         per_cup_html += "<div class='container'>"
 
-        # By Name table
         per_cup_html += (
             "<div class='stats-section'><h4>Sorted by Username</h4>"
             "<table><tr><th>Username</th><th>Tournaments</th></tr>"
@@ -138,7 +160,6 @@ def generate_html_report(overall_stats, per_cup_stats, filename="tournament_stat
             per_cup_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
         per_cup_html += "</table></div>"
 
-        # By Count table
         per_cup_html += (
             "<div class='stats-section'><h4>Sorted by Tournament Count</h4>"
             "<table><tr><th>Username</th><th>Tournaments</th></tr>"
@@ -147,7 +168,7 @@ def generate_html_report(overall_stats, per_cup_stats, filename="tournament_stat
             per_cup_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
         per_cup_html += "</table></div>"
 
-        per_cup_html += "</div><hr>"
+        per_cup_html += "</div></details>"
 
     # --- Final HTML Document ---
     html_content = f"""
@@ -161,6 +182,8 @@ def generate_html_report(overall_stats, per_cup_stats, filename="tournament_stat
     </head>
     <body>
         <h1>Tournament Participant Statistics</h1>
+        {summary_html}
+        {toc_html}
         {overall_html}
         {per_cup_html}
     </body>
@@ -186,6 +209,9 @@ if __name__ == "__main__":
         # --- 2. Fetch Details for Zygarden Tournaments ---
         print("\n--- Fetching Zygarden Tournament Details ---")
         fetched_tournament_details = []
+        skipped_dracoviz_count = 0
+        failed_zygarden_count = 0
+
         for tournament in filtered_tournaments:
             if tournament.hosting_provider == HostingProvider.ZYGARDEN:
                 try:
@@ -193,9 +219,11 @@ if __name__ == "__main__":
                     fetched_tournament_details.append(details)
                     print(f"  Successfully fetched: {tournament.community} ({tournament.tournament_id})")
                 except Exception as e:
+                    failed_zygarden_count += 1
                     print(f"  Could not fetch details for {tournament.community} ({tournament.tournament_id}): {e}")
 
             elif tournament.hosting_provider == HostingProvider.DRACOVIZ:
+                skipped_dracoviz_count += 1
                 print(f"  Skipping Dracoviz tournament: {tournament.community} ({tournament.tournament_id})")
 
         # --- 3. Aggregate Statistics ---
@@ -212,7 +240,14 @@ if __name__ == "__main__":
         print("Aggregation complete.")
 
         # --- 4. Generate HTML Report ---
-        generate_html_report(overall_user_tournaments, per_cup_user_tournaments)
+        generate_html_report(
+            overall_user_tournaments,
+            per_cup_user_tournaments,
+            total_tournaments=len(filtered_tournaments),
+            zygarden_count=len(fetched_tournament_details),
+            dracoviz_count=skipped_dracoviz_count,
+            other_failed_count=failed_zygarden_count,
+        )
 
     except ValueError as e:
         print(f"Error: {e}")
