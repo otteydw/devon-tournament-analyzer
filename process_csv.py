@@ -10,6 +10,7 @@ from models import HostingProvider, Tournament
 
 def parse_tournaments_csv(file_path: str) -> List[Tournament]:
     tournaments: List[Tournament] = []
+    seen_tournament_ids: set[str] = set()  # To track unique tournament IDs
 
     header_mapping = {
         "Tournament Organizer's Discord username": "discord_username",
@@ -43,7 +44,25 @@ def parse_tournaments_csv(file_path: str) -> List[Tournament]:
                         data[field_name] = value
 
                 tournament = Tournament(**data)
+
+                current_tournament_id = tournament.tournament_id
+                if current_tournament_id == "unknown":
+                    print(
+                        f"WARNING: Tournament link '{tournament.tournament_link}' did not yield a valid tournament ID. "
+                        f"Processing anyway, but this might lead to unexpected behavior if multiple 'unknown' IDs are "
+                        f"present. Row: {row}"
+                    )
+
+                if current_tournament_id in seen_tournament_ids:
+                    print(
+                        f"WARNING: Skipping duplicate tournament with ID '{current_tournament_id}' "
+                        f"from link '{tournament.tournament_link}' in row: {row}"
+                    )
+                    continue
+
                 tournaments.append(tournament)
+                seen_tournament_ids.add(current_tournament_id)
+
             except Exception as e:
                 print(f"Error parsing row: {row} - {e}")
                 continue
