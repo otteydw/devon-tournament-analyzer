@@ -92,22 +92,40 @@ def generate_html_report(
     zygarden_count,
     dracoviz_count,
     other_failed_count,
+    id_to_organizer_map,
     filename="tournament_stats.html",
 ):
     """Generates an HTML report from the aggregated stats."""
+
+    def create_tournament_list_html(tournaments):
+        if not tournaments:
+            return "0"
+
+        tournaments_html = f"<details><summary>{len(tournaments)}</summary><ul>"
+        # Sort tournaments by name
+        sorted_tournaments = sorted(tournaments.items(), key=lambda item: item[1].lower())
+        for tournament_id, tournament_name in sorted_tournaments:
+            organizer = id_to_organizer_map.get(tournament_id, "N/A")
+            tournaments_html += (
+                f'<li><a href="https://zygarden.gg/tournaments/{tournament_id}">'
+                f"{tournament_name}</a> (Organizer: {organizer})</li>"
+            )
+        tournaments_html += "</ul></details>"
+        return tournaments_html
 
     # --- CSS for styling ---
     html_style = """
     <style>
         body { font-family: sans-serif; margin: 2em; }
         h1, h2, h3, h4 { color: #333; }
-        table { border-collapse: collapse; width: 100%; max-width: 600px; margin-bottom: 2em; }
+        table { border-collapse: collapse; width: 100%; max-width: 800px; margin-bottom: 2em; }
         th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
         th { background-color: #f2f2f2; }
         details summary { cursor: pointer; }
         .container { display: flex; flex-wrap: wrap; gap: 2em; }
         .stats-section { flex: 1 1 45%; }
         .toc { list-style-type: none; padding-left: 0; }
+        details ul { padding-left: 20px; }
     </style>
     """
 
@@ -144,7 +162,7 @@ def generate_html_report(
         "<div class='stats-section'><h3>Sorted by Username</h3>" "<table><tr><th>Username</th><th>Tournaments</th></tr>"
     )
     for username, tournaments in sorted_by_name:
-        overall_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
+        overall_html += f"<tr><td>{username}</td><td>{create_tournament_list_html(tournaments)}</td></tr>"
     overall_html += "</table></div>"
 
     overall_html += (
@@ -152,7 +170,7 @@ def generate_html_report(
         "<table><tr><th>Username</th><th>Tournaments</th></tr>"
     )
     for username, tournaments in sorted_by_count:
-        overall_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
+        overall_html += f"<tr><td>{username}</td><td>{create_tournament_list_html(tournaments)}</td></tr>"
     overall_html += "</table></div>"
 
     overall_html += "</div></details>"
@@ -163,20 +181,39 @@ def generate_html_report(
     for cup_name in sorted_cups:
         cup_id = cup_name.replace(" ", "-")
         cup_stats = per_cup_stats[cup_name]
+
+        # Collect all tournaments for the cup
+        cup_tournaments = {}
+        for user_tournaments in cup_stats.values():
+            cup_tournaments.update(user_tournaments)
+        total_cup_tournaments = len(cup_tournaments)
+
         per_cup_html += f"<details><summary><h3 id='{cup_id}'>{cup_name}</h3></summary>"
+        per_cup_html += f"<p>Total tournaments for this cup: {total_cup_tournaments}</p>"
+        per_cup_html += f"<p>Total unique users in this cup: {len(cup_stats)}</p>"
+
+        # Create tournament list table for the cup
+        cup_tournaments_html = "<details><summary><h4>Tournament List</h4></summary>"
+        cup_tournaments_html += "<table><tr><th>Tournament Name</th><th>Organizer</th><th>Link</th></tr>"
+        sorted_cup_tournaments = sorted(cup_tournaments.items(), key=lambda item: item[1].lower())
+        for tournament_id, tournament_name in sorted_cup_tournaments:
+            organizer = id_to_organizer_map.get(tournament_id, "N/A")
+            cup_tournaments_html += f'<tr><td>{tournament_name}</td><td>{organizer}</td><td><a href="https://zygarden.gg/tournaments/{tournament_id}">Link</a></td></tr>'
+        cup_tournaments_html += "</table></details>"
+
+        per_cup_html += cup_tournaments_html
+
+        per_cup_html += "<div class='container'>"
 
         cup_sorted_by_name = sorted(cup_stats.items(), key=lambda x: x[0].lower())
         cup_sorted_by_count = sorted(cup_stats.items(), key=lambda x: (-len(x[1]), x[0].lower()))
-
-        per_cup_html += f"<p>Total unique users in this cup: {len(cup_stats)}</p>"
-        per_cup_html += "<div class='container'>"
 
         per_cup_html += (
             "<div class='stats-section'><h4>Sorted by Username</h4>"
             "<table><tr><th>Username</th><th>Tournaments</th></tr>"
         )
         for username, tournaments in cup_sorted_by_name:
-            per_cup_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
+            per_cup_html += f"<tr><td>{username}</td><td>{create_tournament_list_html(tournaments)}</td></tr>"
         per_cup_html += "</table></div>"
 
         per_cup_html += (
@@ -184,7 +221,7 @@ def generate_html_report(
             "<table><tr><th>Username</th><th>Tournaments</th></tr>"
         )
         for username, tournaments in cup_sorted_by_count:
-            per_cup_html += f"<tr><td>{username}</td><td>{len(tournaments)}</td></tr>"
+            per_cup_html += f"<tr><td>{username}</td><td>{create_tournament_list_html(tournaments)}</td></tr>"
         per_cup_html += "</table></div>"
 
         per_cup_html += "</div></details>"
@@ -225,6 +262,9 @@ if __name__ == "__main__":
         filtered_tournaments = filter_tournaments_by_date(all_tournaments, min_date)
         print(f"Found {len(filtered_tournaments)} tournaments submitted on or after {min_date.strftime('%B %d, %Y')}.")
 
+        # Build a map of tournament_id to organizer for later use
+        id_to_organizer_map = {t.tournament_id: t.discord_username for t in filtered_tournaments}
+
         # --- 2. Fetch Details for Zygarden Tournaments ---
         print("\n--- Fetching Zygarden Tournament Details ---")
         fetched_tournament_details = []
@@ -247,14 +287,14 @@ if __name__ == "__main__":
 
         # --- 3. Aggregate Statistics ---
         print("\n--- Aggregating Statistics ---")
-        overall_user_tournaments = defaultdict(set)
-        per_cup_user_tournaments = defaultdict(lambda: defaultdict(set))
+        overall_user_tournaments = defaultdict(dict)
+        per_cup_user_tournaments = defaultdict(lambda: defaultdict(dict))
 
         for details in fetched_tournament_details:
             cup_name = details.meta.name
             for participant in details.participants:
-                overall_user_tournaments[participant.name].add(details.id)
-                per_cup_user_tournaments[cup_name][participant.name].add(details.id)
+                overall_user_tournaments[participant.name][details.id] = details.name
+                per_cup_user_tournaments[cup_name][participant.name][details.id] = details.name
 
         print("Aggregation complete.")
 
@@ -266,6 +306,7 @@ if __name__ == "__main__":
             zygarden_count=len(fetched_tournament_details),
             dracoviz_count=skipped_dracoviz_count,
             other_failed_count=failed_zygarden_count,
+            id_to_organizer_map=id_to_organizer_map,
         )
 
     except ValueError as e:
