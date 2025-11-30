@@ -215,7 +215,7 @@ def generate_html_report(
 
 
 if __name__ == "__main__":
-    csv_file_path = "wpforms-1670-Rank-Submission-Form-2025-11-22-17-03-20.csv"
+    csv_file_path = "wpforms-1670-Rank-Submission-Form-2025-11-30-22-08-32.csv"
     try:
         # --- 1. Parse and Filter Initial Tournament List ---
         all_tournaments = parse_tournaments_csv(csv_file_path)
