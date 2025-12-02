@@ -6,6 +6,7 @@ dependencies = [
     "requests[socks]",
     "requests-cache",
     "pydantic[email]",
+    "reportlab",
 ]
 requires-python = ">=3.11"
 

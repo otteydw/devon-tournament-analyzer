@@ -4,6 +4,11 @@ from collections import defaultdict
 from datetime import datetime
 from typing import List
 
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
 import zygarden_api
 from models import HostingProvider, Tournament
 
@@ -85,6 +90,132 @@ def filter_tournaments_by_date(tournaments: List[Tournament], min_date: datetime
     return [t for t in tournaments if t.entry_date >= min_date]
 
 
+def generate_pdf_report(
+    overall_stats,
+    per_cup_stats,
+    total_tournaments,
+    zygarden_count,
+    dracoviz_count,
+    other_failed_count,
+    id_to_organizer_map,
+    filename="tournament_stats.pdf",
+):
+    """Generates a PDF report using ReportLab."""
+    doc = SimpleDocTemplate(filename, pagesize=letter)
+    story = []
+    styles = getSampleStyleSheet()
+
+    story.append(Paragraph("Tournament Participant Statistics", styles["h1"]))
+    story.append(Spacer(1, 12))
+
+    story.append(Paragraph("Report Summary", styles["h2"]))
+    summary_text = (
+        f"&bull; Total tournaments processed (after date filter): {total_tournaments}<br/>"
+        f"&bull; Zygarden tournaments with stats: {zygarden_count}<br/>"
+        f"&bull; Dracoviz tournaments skipped: {dracoviz_count}<br/>"
+        f"&bull; Other failed/skipped tournaments: {other_failed_count}"
+    )
+    story.append(Paragraph(summary_text, styles["Normal"]))
+    story.append(Spacer(1, 12))
+
+    story.append(Paragraph("Overall Statistics", styles["h2"]))
+    story.append(Paragraph(f"Total unique users: {len(overall_stats)}", styles["Normal"]))
+    story.append(Paragraph("Showing Top 20 participants by tournament count.", styles["Italic"]))
+    story.append(Spacer(1, 12))
+
+    # Overall stats table
+    sorted_by_count = sorted(overall_stats.items(), key=lambda x: (-len(x[1]), x[0].lower()))
+    overall_data = [["Username", "Tournament Count"]]
+    for username, tournaments in sorted_by_count[:20]:  # Limit to top 20
+        overall_data.append([username, len(tournaments)])
+
+    table = Table(overall_data, colWidths=[300, 100])
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 12),
+                ("BACKGROUND", (0, 1), (-1, -1), colors.beige),
+                ("GRID", (0, 0), (-1, -1), 1, colors.black),
+            ]
+        )
+    )
+    story.append(table)
+    story.append(Spacer(1, 24))
+
+    story.append(Paragraph("Per-Cup Statistics", styles["h2"]))
+    sorted_cups = sorted(per_cup_stats.keys())
+    for cup_name in sorted_cups:
+        cup_stats = per_cup_stats[cup_name]
+        cup_tournaments = {}
+        for user_tournaments in cup_stats.values():
+            cup_tournaments.update(user_tournaments)
+
+        story.append(Paragraph(cup_name, styles["h3"]))
+        story.append(Paragraph(f"Total tournaments for this cup: {len(cup_tournaments)}", styles["Normal"]))
+        story.append(Paragraph(f"Total unique users in this cup: {len(cup_stats)}", styles["Normal"]))
+        story.append(Spacer(1, 12))
+
+        # Per-cup tournament list table
+        story.append(Paragraph("Tournament List", styles["h4"]))
+        cup_tournaments_data = [["Tournament Name", "Organizer"]]
+        sorted_cup_tournaments = sorted(cup_tournaments.items(), key=lambda item: item[1].lower())
+        for tournament_id, tournament_name in sorted_cup_tournaments:
+            organizer = id_to_organizer_map.get(tournament_id, "N/A")
+            link = f'<a href="https://zygarden.gg/tournaments/{tournament_id}">{tournament_name}</a>'
+            cup_tournaments_data.append([Paragraph(link, styles["Normal"]), organizer])
+
+        cup_tournaments_table = Table(cup_tournaments_data, colWidths=[300, 100])
+        cup_tournaments_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                    ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("BOTTOMPADDING", (0, 0), (-1, 0), 12),
+                    ("BACKGROUND", (0, 1), (-1, -1), colors.beige),
+                    ("GRID", (0, 0), (-1, -1), 1, colors.black),
+                ]
+            )
+        )
+        story.append(cup_tournaments_table)
+        story.append(Spacer(1, 12))
+
+        # Per-cup user stats table
+        story.append(Paragraph("Top 20 Participants", styles["h4"]))
+        cup_sorted_by_count = sorted(cup_stats.items(), key=lambda x: (-len(x[1]), x[0].lower()))
+        cup_user_data = [["Username", "Tournament Count"]]
+        for username, tournaments in cup_sorted_by_count[:20]:  # Limit to top 20
+            cup_user_data.append([username, len(tournaments)])
+
+        cup_user_table = Table(cup_user_data, colWidths=[300, 100])
+        cup_user_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                    ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("BOTTOMPADDING", (0, 0), (-1, 0), 12),
+                    ("BACKGROUND", (0, 1), (-1, -1), colors.beige),
+                    ("GRID", (0, 0), (-1, -1), 1, colors.black),
+                ]
+            )
+        )
+        story.append(cup_user_table)
+        story.append(Spacer(1, 24))
+
+    doc.build(story)
+    print(f"PDF report generated: {filename}")
+
+
 def generate_html_report(
     overall_stats,
     per_cup_stats,
@@ -93,9 +224,8 @@ def generate_html_report(
     dracoviz_count,
     other_failed_count,
     id_to_organizer_map,
-    filename="tournament_stats.html",
 ):
-    """Generates an HTML report from the aggregated stats."""
+    """Generates an HTML report from the aggregated stats and returns the HTML content."""
 
     def create_tournament_list_html(tournaments):
         if not tournaments:
@@ -246,9 +376,7 @@ def generate_html_report(
     </html>
     """
 
-    with open(filename, "w", encoding="utf-8") as f:
-        f.write(html_content)
-    print(f"\nReport generated: {filename}")
+    return html_content
 
 
 if __name__ == "__main__":
@@ -277,9 +405,9 @@ if __name__ == "__main__":
                     details = zygarden_api.get_tournament_details(tournament.tournament_id)
                     fetched_tournament_details.append(details)
                     print(f"  Successfully fetched: {tournament.community} ({tournament.tournament_id})")
-                except Exception as e:
+                except Exception:
                     failed_zygarden_count += 1
-                    print(f"  Could not fetch details for {tournament.community} ({tournament.tournament_id}): {e}")
+                    print(f"  Could not fetch details for {tournament.community} ({tournament.tournament_id}): {{e}}")
 
             elif tournament.hosting_provider == HostingProvider.DRACOVIZ:
                 skipped_dracoviz_count += 1
@@ -298,8 +426,11 @@ if __name__ == "__main__":
 
         print("Aggregation complete.")
 
-        # --- 4. Generate HTML Report ---
-        generate_html_report(
+        # --- 4. Generate Reports ---
+        html_report_filename = "tournament_stats.html"
+        pdf_report_filename = "tournament_stats.pdf"
+
+        html_content = generate_html_report(
             overall_user_tournaments,
             per_cup_user_tournaments,
             total_tournaments=len(filtered_tournaments),
@@ -309,7 +440,22 @@ if __name__ == "__main__":
             id_to_organizer_map=id_to_organizer_map,
         )
 
-    except ValueError as e:
-        print(f"Error: {e}")
+        with open(html_report_filename, "w", encoding="utf-8") as f:
+            f.write(html_content)
+        print(f"\nHTML report generated: {html_report_filename}")
+
+        generate_pdf_report(
+            overall_user_tournaments,
+            per_cup_user_tournaments,
+            len(filtered_tournaments),
+            len(fetched_tournament_details),
+            skipped_dracoviz_count,
+            failed_zygarden_count,
+            id_to_organizer_map,
+            pdf_report_filename,
+        )
+
+    except ValueError:
+        print("Error: {e}")
     except FileNotFoundError:
         print(f"Error: CSV file not found at {csv_file_path}")
