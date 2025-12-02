@@ -23,5 +23,7 @@ node_modules/
 *.html
 *.json
 *.log
+*.pdf
+
 # General rule for sqlite databases
 *.sqlite
