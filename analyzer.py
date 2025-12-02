@@ -1,5 +1,7 @@
+import argparse
 import csv
 import re
+import sys
 from collections import defaultdict
 from datetime import datetime
 from typing import List
@@ -14,8 +16,9 @@ from models import HostingProvider, Tournament
 
 
 def parse_tournaments_csv(file_path: str) -> List[Tournament]:
+    """Parses tournament data from the given CSV file."""
     tournaments: List[Tournament] = []
-    seen_tournament_ids: set[str] = set()  # To track unique tournament IDs
+    seen_tournament_ids: set[str] = set()
 
     header_mapping = {
         "Tournament Organizer's Discord username": "discord_username",
@@ -28,66 +31,47 @@ def parse_tournaments_csv(file_path: str) -> List[Tournament]:
 
     with open(file_path, mode="r", encoding="utf-8") as csv_file:
         csv_reader = csv.DictReader(csv_file)
-
-        if not all(csv_header in csv_reader.fieldnames for csv_header in header_mapping.keys()):
-            missing_headers = [h for h in header_mapping.keys() if h not in csv_reader.fieldnames]
+        fieldnames = csv_reader.fieldnames or []
+        if not all(h in fieldnames for h in header_mapping.keys()):
+            missing_headers = [h for h in header_mapping.keys() if h not in fieldnames]
             raise ValueError(f"Missing required CSV headers: {', '.join(missing_headers)}")
 
         for row in csv_reader:
             try:
-                data = {}
-                for csv_header, field_name in header_mapping.items():
-                    value = row.get(csv_header)
-                    if field_name == "tournament_link" and value:
-                        match = re.search(r"https?://\S+", value)
-                        data[field_name] = match.group(0) if match else value
-                    elif field_name == "entry_date" and value:
-                        data[field_name] = datetime.strptime(value, "%B %d, %Y %I:%M %p")
-                    elif field_name == "email" and not value:
-                        data[field_name] = None
-                    else:
-                        data[field_name] = value
+                data = {field: row.get(header) for header, field in header_mapping.items()}
+                if data.get("tournament_link"):
+                    match = re.search(r"https?://\S+", data["tournament_link"])
+                    data["tournament_link"] = match.group(0) if match else data["tournament_link"]
+                if data.get("entry_date"):
+                    data["entry_date"] = datetime.strptime(data["entry_date"], "%B %d, %Y %I:%M %p")
+                if "email" in data and not data["email"]:
+                    data["email"] = None
 
                 tournament = Tournament(**data)
-
-                current_tournament_id = tournament.tournament_id
-                if current_tournament_id == "unknown":
+                if tournament.tournament_id == "unknown":
                     print(
                         f"WARNING: Tournament link '{tournament.tournament_link}' did not yield a valid tournament ID. "
                         f"Processing anyway, but this might lead to unexpected behavior if multiple 'unknown' IDs are "
                         f"present. Row: {row}"
                     )
-
-                if current_tournament_id in seen_tournament_ids:
+                if tournament.tournament_id in seen_tournament_ids:
                     print(
-                        f"WARNING: Skipping duplicate tournament with ID '{current_tournament_id}' "
+                        f"WARNING: Skipping duplicate tournament with ID '{tournament.tournament_id}' "
                         f"from link '{tournament.tournament_link}' in row: {row}"
                     )
                     continue
 
                 tournaments.append(tournament)
-                seen_tournament_ids.add(current_tournament_id)
-
+                seen_tournament_ids.add(tournament.tournament_id)
             except Exception as e:
-                print(f"Error parsing row: {row} - {e}")
+                print(f"Error parsing row: {row} - {e}", file=sys.stderr)
                 continue
-
     return tournaments
 
 
-def get_unique_cup_names(file_path: str) -> set[str]:
-    cup_names = set()
-    with open(file_path, mode="r", encoding="utf-8") as csv_file:
-        csv_reader = csv.DictReader(csv_file)
-        for row in csv_reader:
-            cup_name = row.get("Which meta is this for?")
-            if cup_name:
-                cup_names.add(cup_name)
-    return cup_names
-
-
 def filter_tournaments_by_date(tournaments: List[Tournament], min_date: datetime) -> List[Tournament]:
-    return [t for t in tournaments if t.entry_date >= min_date]
+    """Filters a list of tournaments to include only those on or after a minimum date."""
+    return [t for t in tournaments if t.entry_date and t.entry_date >= min_date]
 
 
 def generate_pdf_report(
@@ -237,7 +221,7 @@ def generate_html_report(
         for tournament_id, tournament_name in sorted_tournaments:
             organizer = id_to_organizer_map.get(tournament_id, "N/A")
             tournaments_html += (
-                f'<li><a href="https://zygarden.gg/tournaments/{tournament_id}">'
+                f'<li><a href="https://zygarden.gg/tournaments/{tournament_id}"'
                 f"{tournament_name}</a> (Organizer: {organizer})</li>"
             )
         tournaments_html += "</ul></details>"
@@ -379,21 +363,24 @@ def generate_html_report(
     return html_content
 
 
-if __name__ == "__main__":
-    csv_file_path = "wpforms-1670-Rank-Submission-Form-2025-11-30-22-08-32.csv"
+def main(csv_file_path: str, min_date_str: str, output_prefix: str):
+    """
+    Parses tournament data from a CSV, fetches details from the Zygarden API,
+    and generates HTML and PDF reports.
+    """
     try:
-        # --- 1. Parse and Filter Initial Tournament List ---
+        min_date = datetime.strptime(min_date_str, "%Y-%m-%d")
+
+        # 1. Parse and Filter Tournament List
         all_tournaments = parse_tournaments_csv(csv_file_path)
         print(f"Successfully parsed {len(all_tournaments)} tournaments from CSV.")
 
-        min_date = datetime(2025, 9, 23)
         filtered_tournaments = filter_tournaments_by_date(all_tournaments, min_date)
         print(f"Found {len(filtered_tournaments)} tournaments submitted on or after {min_date.strftime('%B %d, %Y')}.")
 
-        # Build a map of tournament_id to organizer for later use
         id_to_organizer_map = {t.tournament_id: t.discord_username for t in filtered_tournaments}
 
-        # --- 2. Fetch Details for Zygarden Tournaments ---
+        # 2. Fetch Details for Zygarden Tournaments
         print("\n--- Fetching Zygarden Tournament Details ---")
         fetched_tournament_details = []
         skipped_dracoviz_count = 0
@@ -405,15 +392,18 @@ if __name__ == "__main__":
                     details = zygarden_api.get_tournament_details(tournament.tournament_id)
                     fetched_tournament_details.append(details)
                     print(f"  Successfully fetched: {tournament.community} ({tournament.tournament_id})")
-                except Exception:
+                except Exception as e:
                     failed_zygarden_count += 1
-                    print(f"  Could not fetch details for {tournament.community} ({tournament.tournament_id}): {{e}}")
+                    print(
+                        f"  Could not fetch details for {tournament.community} ({tournament.tournament_id}): {e}",
+                        file=sys.stderr,
+                    )
 
             elif tournament.hosting_provider == HostingProvider.DRACOVIZ:
                 skipped_dracoviz_count += 1
                 print(f"  Skipping Dracoviz tournament: {tournament.community} ({tournament.tournament_id})")
 
-        # --- 3. Aggregate Statistics ---
+        # 3. Aggregate Statistics
         print("\n--- Aggregating Statistics ---")
         overall_user_tournaments = defaultdict(dict)
         per_cup_user_tournaments = defaultdict(lambda: defaultdict(dict))
@@ -426,9 +416,9 @@ if __name__ == "__main__":
 
         print("Aggregation complete.")
 
-        # --- 4. Generate Reports ---
-        html_report_filename = "tournament_stats.html"
-        pdf_report_filename = "tournament_stats.pdf"
+        # 4. Generate Reports
+        html_report_filename = f"{output_prefix}.html"
+        pdf_report_filename = f"{output_prefix}.pdf"
 
         html_content = generate_html_report(
             overall_user_tournaments,
@@ -455,7 +445,23 @@ if __name__ == "__main__":
             pdf_report_filename,
         )
 
-    except ValueError:
-        print("Error: {e}")
-    except FileNotFoundError:
-        print(f"Error: CSV file not found at {csv_file_path}")
+    except (ValueError, FileNotFoundError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Analyze tournament data from a CSV file.")
+    parser.add_argument("csv_file", help="Path to the CSV file to analyze.")
+    parser.add_argument(
+        "--min-date",
+        default="2025-09-23",
+        help="The minimum submission date for tournaments (YYYY-MM-DD).",
+    )
+    parser.add_argument(
+        "--output-prefix",
+        default="tournament_stats",
+        help="Prefix for the output report files.",
+    )
+    args = parser.parse_args()
+    main(args.csv_file, args.min_date, args.output_prefix)
