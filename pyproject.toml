@@ -2,6 +2,7 @@
 name = "zygarden"
 version = "0.1.0"  # <- mandatory
 dependencies = [
+    "loguru",
     "python-dateutil",
     "requests[socks]",
     "requests-cache",

@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import datetime
 from typing import List
 
+from loguru import logger
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
@@ -49,14 +50,14 @@ def parse_tournaments_csv(file_path: str) -> List[Tournament]:
 
                 tournament = Tournament(**data)
                 if tournament.tournament_id == "unknown":
-                    print(
-                        f"WARNING: Tournament link '{tournament.tournament_link}' did not yield a valid tournament ID. "
+                    logger.warning(
+                        f"Tournament link '{tournament.tournament_link}' did not yield a valid tournament ID. "
                         f"Processing anyway, but this might lead to unexpected behavior if multiple 'unknown' IDs are "
                         f"present. Row: {row}"
                     )
                 if tournament.tournament_id in seen_tournament_ids:
-                    print(
-                        f"WARNING: Skipping duplicate tournament with ID '{tournament.tournament_id}' "
+                    logger.warning(
+                        f"Skipping duplicate tournament with ID '{tournament.tournament_id}' "
                         f"from link '{tournament.tournament_link}' in row: {row}"
                     )
                     continue
@@ -64,7 +65,7 @@ def parse_tournaments_csv(file_path: str) -> List[Tournament]:
                 tournaments.append(tournament)
                 seen_tournament_ids.add(tournament.tournament_id)
             except Exception as e:
-                print(f"Error parsing row: {row} - {e}", file=sys.stderr)
+                logger.error(f"Error parsing row: {row} - {e}")
                 continue
     return tournaments
 
@@ -197,7 +198,7 @@ def generate_pdf_report(
         story.append(Spacer(1, 24))
 
     doc.build(story)
-    print(f"PDF report generated: {filename}")
+    logger.info(f"PDF report generated: {filename}")
 
 
 def generate_html_report(
@@ -373,15 +374,17 @@ def main(csv_file_path: str, min_date_str: str, output_prefix: str):
 
         # 1. Parse and Filter Tournament List
         all_tournaments = parse_tournaments_csv(csv_file_path)
-        print(f"Successfully parsed {len(all_tournaments)} tournaments from CSV.")
+        logger.info(f"Successfully parsed {len(all_tournaments)} tournaments from CSV.")
 
         filtered_tournaments = filter_tournaments_by_date(all_tournaments, min_date)
-        print(f"Found {len(filtered_tournaments)} tournaments submitted on or after {min_date.strftime('%B %d, %Y')}.")
+        logger.info(
+            f"Found {len(filtered_tournaments)} tournaments submitted on or after {min_date.strftime('%B %d, %Y')}."
+        )
 
         id_to_organizer_map = {t.tournament_id: t.discord_username for t in filtered_tournaments}
 
         # 2. Fetch Details for Zygarden Tournaments
-        print("\n--- Fetching Zygarden Tournament Details ---")
+        logger.info("\n--- Fetching Zygarden Tournament Details ---")
         fetched_tournament_details = []
         skipped_dracoviz_count = 0
         failed_zygarden_count = 0
@@ -391,20 +394,19 @@ def main(csv_file_path: str, min_date_str: str, output_prefix: str):
                 try:
                     details = zygarden_api.get_tournament_details(tournament.tournament_id)
                     fetched_tournament_details.append(details)
-                    print(f"  Successfully fetched: {tournament.community} ({tournament.tournament_id})")
+                    logger.info(f"  Successfully fetched: {tournament.community} ({tournament.tournament_id})")
                 except Exception as e:
                     failed_zygarden_count += 1
-                    print(
+                    logger.error(
                         f"  Could not fetch details for {tournament.community} ({tournament.tournament_id}): {e}",
-                        file=sys.stderr,
                     )
 
             elif tournament.hosting_provider == HostingProvider.DRACOVIZ:
                 skipped_dracoviz_count += 1
-                print(f"  Skipping Dracoviz tournament: {tournament.community} ({tournament.tournament_id})")
+                logger.warning(f"  Skipping Dracoviz tournament: {tournament.community} ({tournament.tournament_id})")
 
         # 3. Aggregate Statistics
-        print("\n--- Aggregating Statistics ---")
+        logger.info("\n--- Aggregating Statistics ---")
         overall_user_tournaments = defaultdict(dict)
         per_cup_user_tournaments = defaultdict(lambda: defaultdict(dict))
 
@@ -414,7 +416,7 @@ def main(csv_file_path: str, min_date_str: str, output_prefix: str):
                 overall_user_tournaments[participant.name][details.id] = details.name
                 per_cup_user_tournaments[cup_name][participant.name][details.id] = details.name
 
-        print("Aggregation complete.")
+        logger.info("Aggregation complete.")
 
         # 4. Generate Reports
         html_report_filename = f"{output_prefix}.html"
@@ -432,7 +434,7 @@ def main(csv_file_path: str, min_date_str: str, output_prefix: str):
 
         with open(html_report_filename, "w", encoding="utf-8") as f:
             f.write(html_content)
-        print(f"\nHTML report generated: {html_report_filename}")
+        logger.info(f"\nHTML report generated: {html_report_filename}")
 
         generate_pdf_report(
             overall_user_tournaments,
@@ -446,7 +448,7 @@ def main(csv_file_path: str, min_date_str: str, output_prefix: str):
         )
 
     except (ValueError, FileNotFoundError) as e:
-        print(f"Error: {e}", file=sys.stderr)
+        logger.error(f"Error: {e}")
         sys.exit(1)
 
 
