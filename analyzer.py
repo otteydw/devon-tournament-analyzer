@@ -274,7 +274,7 @@ def generate_html_report(
     overall_html += "<div class='container'>"
 
     overall_html += (
-        "<div class='stats-section'><h3>Sorted by Username</h3>" "<table><tr><th>Username</th><th>Tournaments</th></tr>"
+        "<div class='stats-section'><h3>Sorted by Username</h3><table><tr><th>Username</th><th>Tournaments</th></tr>"
     )
     for username, tournaments in sorted_by_name:
         overall_html += f"<tr><td>{username}</td><td>{create_tournament_list_html(tournaments)}</td></tr>"
