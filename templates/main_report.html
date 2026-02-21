@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Tournament Statistics</title>
+        <style>
+        body { font-family: sans-serif; margin: 2em; }
+        h1, h2, h3, h4 { color: #333; }
+        table { border-collapse: collapse; width: 100%; max-width: 800px; margin-bottom: 2em; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        details summary { cursor: pointer; }
+        .container { display: flex; flex-wrap: wrap; gap: 2em; }
+        .stats-section { flex: 1 1 45%; }
+        .toc { list-style-type: none; padding-left: 0; }
+        details ul { padding-left: 20px; }
+        </style>
+    </head>
+    <body>
+        <h1>Tournament Participant Statistics</h1>
+        <h2>Report Summary</h2>
+        <ul>
+            <li>Total tournaments processed (after date filter): {{ total_tournaments }}</li>
+            <li>Zygarden tournaments with stats: {{ zygarden_count }}</li>
+            <li>Dracoviz tournaments skipped: {{ dracoviz_count }}</li>
+            <li>Other failed/skipped tournaments: {{ other_failed_count }}</li>
+        </ul>
+        <h2>Table of Contents</h2>
+        <ul class="toc">
+            <li>
+                <a href="#overall">Overall Statistics</a>
+            </li>
+            {% for cup_name in sorted_cups %}
+                {% set cup_id = cup_name.replace(" ", "-") %}
+                <li>
+                    <a href="#{{ cup_id }}">{{ cup_name }}</a>
+                </li>
+            {% endfor %}
+        </ul>
+        <details open>
+            <summary>
+                <h2 id="overall">Overall Statistics</h2>
+            </summary>
+            <p>Total unique users: {{ overall_stats|length }}</p>
+            <div class="container">
+                <div class="stats-section">
+                    <h3>Sorted by Username</h3>
+                    <table>
+                        <tr>
+                            <th>Username</th>
+                            <th>Tournaments</th>
+                        </tr>
+                        {% for username, tournaments in overall_stats_sorted_by_name %}
+                            <tr>
+                                <td>{{ username }}</td>
+                                <td>{{ tournament_list_template.render(tournaments=tournaments, id_to_organizer_map=id_to_organizer_map) | safe }}</td>
+                            </tr>
+                        {% endfor %}
+                    </table>
+                </div>
+                <div class="stats-section">
+                    <h3>Sorted by Tournament Count</h3>
+                    <table>
+                        <tr>
+                            <th>Username</th>
+                            <th>Tournaments</th>
+                        </tr>
+                        {% for username, tournaments in overall_stats_sorted_by_count %}
+                            <tr>
+                                <td>{{ username }}</td>
+                                <td>{{ tournament_list_template.render(tournaments=tournaments, id_to_organizer_map=id_to_organizer_map) | safe }}</td>
+                            </tr>
+                        {% endfor %}
+                    </table>
+                </div>
+            </div>
+        </details>
+        <h2>Per-Cup Statistics</h2>
+        {% for cup_name in sorted_cups %}
+            {% set cup_id = cup_name.replace(" ", "-") %}
+            {% set processed_cup_data = per_cup_stats[cup_name] %}
+            <details>
+                <summary>
+                    <h3 id="{{ cup_id }}">{{ cup_name }}</h3>
+                </summary>
+                <p>Total tournaments for this cup: {{ processed_cup_data.total_cup_tournaments }}</p>
+                <p>Total unique users in this cup: {{ processed_cup_data.cup_stats|length }}</p>
+                <details>
+                    <summary>
+                        <h4>Tournament List</h4>
+                    </summary>
+                    <table>
+                        <tr>
+                            <th>Tournament Name</th>
+                            <th>Organizer</th>
+                            <th>Link</th>
+                        </tr>
+                        {% for tournament_id, tournament_name in processed_cup_data.sorted_cup_tournaments %}
+                            {% set organizer = id_to_organizer_map.get(tournament_id, "N/A") %}
+                            <tr>
+                                <td>{{ tournament_name }}</td>
+                                <td>{{ organizer }}</td>
+                                <td>
+                                    <a href="https://zygarden.gg/tournaments/{{ tournament_id }}">Link</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </table>
+                </details>
+                <div class="container">
+                    <div class="stats-section">
+                        <h4>Sorted by Username</h4>
+                        <table>
+                            <tr>
+                                <th>Username</th>
+                                <th>Tournaments</th>
+                            </tr>
+                            {% for username, tournaments in processed_cup_data.cup_stats_sorted_by_name %}
+                                <tr>
+                                    <td>{{ username }}</td>
+                                    <td>{{ tournament_list_template.render(tournaments=tournaments, id_to_organizer_map=id_to_organizer_map) | safe }}</td>
+                                </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                    <div class="stats-section">
+                        <h4>Sorted by Tournament Count</h4>
+                        <table>
+                            <tr>
+                                <th>Username</th>
+                                <th>Tournaments</th>
+                            </tr>
+                            {% for username, tournaments in processed_cup_data.cup_stats_sorted_by_count %}
+                                <tr>
+                                    <td>{{ username }}</td>
+                                    <td>{{ tournament_list_template.render(tournaments=tournaments, id_to_organizer_map=id_to_organizer_map) | safe }}</td>
+                                </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                </div>
+            </details>
+        {% endfor %}
+    </body>
+</html>

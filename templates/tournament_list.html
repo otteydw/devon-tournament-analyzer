@@ -1,0 +1,15 @@
+{% if tournaments %}
+    <details>
+        <summary>{{ tournaments|length }}</summary>
+        <ul>
+            {% for tournament_id, tournament_name in tournaments|dictsort(by='value') %}
+                {% set organizer = id_to_organizer_map.get(tournament_id, "N/A") %}
+                <li>
+                    <a href="https://zygarden.gg/tournaments/{{ tournament_id }}">{{ tournament_name }}</a> (Organizer: {{ organizer }})
+                </li>
+            {% endfor %}
+        </ul>
+    </details>
+{% else %}
+    0
+{% endif %}

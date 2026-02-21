@@ -27,3 +27,7 @@ node_modules/
 
 # General rule for sqlite databases
 *.sqlite
+
+# Exceptions for templates
+!templates/**/*.html
+!templates/*.html
